@@ -21,24 +21,42 @@ export function createApp() {
     })
   );
 
-  const allowedOrigins = (process.env.FRONTEND_URL || "http://localhost:3000")
+  const DEFAULT_PROD_FRONTEND_ORIGIN = "https://qubixin.vercel.app";
+  const isProd = process.env.NODE_ENV === "production";
+
+  const envOrigins = (process.env.FRONTEND_URL || "")
     .split(",")
     .map((origin) => origin.trim().replace(/\/+$/, ""))
     .filter(Boolean);
 
-  app.use(
-    cors({
-      origin(origin, callback) {
-        // Allow server-to-server or curl calls without Origin header
-        if (!origin) return callback(null, true);
-        if (allowedOrigins.includes(origin)) {
-          return callback(null, true);
-        }
-        return callback(new Error("CORS origin not allowed."));
-      },
-      credentials: true,
-    })
+  const allowedOrigins = Array.from(
+    new Set([
+      ...envOrigins,
+      DEFAULT_PROD_FRONTEND_ORIGIN,
+      ...(isProd ? [] : ["http://localhost:3000"]),
+    ])
   );
+
+  const corsOptions = {
+    origin(origin, callback) {
+      // Allow server-to-server or curl calls without Origin header
+      if (!origin) return callback(null, true);
+      const normalizedOrigin = origin.trim().replace(/\/+$/, "");
+      if (allowedOrigins.includes(normalizedOrigin)) {
+        return callback(null, true);
+      }
+      const err = new Error("CORS origin not allowed.");
+      err.statusCode = 403;
+      return callback(err);
+    },
+    credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+    optionsSuccessStatus: 204,
+  };
+
+  app.use(cors(corsOptions));
+  app.options("*", cors(corsOptions));
 
   app.use(express.json({ limit: "2mb" }));
   app.use(express.urlencoded({ extended: true, limit: "2mb" }));

@@ -5,8 +5,9 @@ const app = createApp();
 
 export default async function handler(req, res) {
   try {
+    const pathname = (req.url || "/").split("?")[0];
     // Ensure MongoDB is connected on cold starts (cached across warm invocations)
-    if (req.url && req.url !== "/") {
+    if (pathname !== "/" && pathname !== "") {
       await connectDB().catch((err) => {
         console.error("[Vercel Handler] DB connect error:", err.message);
       });

@@ -1,7 +1,19 @@
-const RAW_API_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
+const DEFAULT_DEV_API_URL = "http://localhost:5000/api";
+const DEFAULT_PROD_API_URL = "https://qubix-lake.vercel.app/api";
 
-export const API_BASE_URL = RAW_API_URL.replace(/\/+$/, "");
+function normalizeApiBaseUrl(rawUrl) {
+  const fallback =
+    process.env.NODE_ENV === "production"
+      ? DEFAULT_PROD_API_URL
+      : DEFAULT_DEV_API_URL;
+  const trimmed = (rawUrl || "").trim().replace(/\/+$/, "");
+  const base = trimmed || fallback;
+  return base.endsWith("/api") ? base : `${base}/api`;
+}
+
+export const API_BASE_URL = normalizeApiBaseUrl(
+  process.env.NEXT_PUBLIC_API_URL
+);
 
 export class ApiError extends Error {
   constructor(message, status, data = null) {
@@ -35,7 +47,7 @@ async function request(path, options = {}) {
     });
   } catch {
     throw new ApiError(
-      "Unable to reach the QUBIX server. Make sure the backend API is running.",
+      "Unable to reach the QUBIX server. Please try again in a moment.",
       0
     );
   }
