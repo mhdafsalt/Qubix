@@ -4,7 +4,9 @@ import { fileURLToPath } from "url";
 import { Project } from "../models/Project.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-export const UPLOADS_DIR = path.resolve(__dirname, "../../uploads");
+export const UPLOADS_DIR = process.env.VERCEL
+  ? "/tmp/uploads"
+  : path.resolve(__dirname, "../../uploads");
 
 export function extractLocalUploadFilename(imageUrl) {
   if (!imageUrl || typeof imageUrl !== "string") return null;

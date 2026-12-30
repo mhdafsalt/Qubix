@@ -53,6 +53,14 @@ export function createApp() {
     })
   );
 
+  app.get("/", (_req, res) => {
+    res.json({
+      success: true,
+      message: "QUBIX Backend API is running",
+      health: "/api/health",
+    });
+  });
+
   app.get("/api/health", (_req, res) => {
     const dbState = getDatabaseState();
     const isHealthy = dbState === "connected";

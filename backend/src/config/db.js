@@ -2,6 +2,7 @@ import dns from "dns";
 import mongoose from "mongoose";
 
 let listenersAttached = false;
+let connectionPromise = null;
 
 const READY_STATES = {
   0: "disconnected",
@@ -68,6 +69,10 @@ export async function connectDB() {
     return mongoose.connection;
   }
 
+  if (connectionPromise) {
+    return connectionPromise;
+  }
+
   if (uri.includes("<db_password>")) {
     throw new Error(
       "MONGODB_URI still contains the <db_password> placeholder. Set the real password in backend/.env."
@@ -85,32 +90,36 @@ export async function connectDB() {
     }
   }
 
-  try {
-    await mongoose.connect(uri, { serverSelectionTimeoutMS: 10000 });
-  } catch (err) {
-    // Some local/ISP DNS resolvers refuse Node's SRV queries for mongodb+srv:// URIs.
-    // Retry once with public DNS resolvers before failing.
-    if (uri.startsWith("mongodb+srv://") && isSrvDnsError(err)) {
-      console.warn(
-        "[MongoDB] Local DNS refused SRV lookup; retrying with fallback public DNS."
-      );
-      dns.setServers(["8.8.8.8", "1.1.1.1"]);
-      try {
-        await mongoose.connect(uri, { serverSelectionTimeoutMS: 10000 });
-      } catch (retryErr) {
-        throw new Error(classifyConnectionError(retryErr));
+  connectionPromise = (async () => {
+    try {
+      await mongoose.connect(uri, { serverSelectionTimeoutMS: 10000 });
+    } catch (err) {
+      if (uri.startsWith("mongodb+srv://") && isSrvDnsError(err)) {
+        console.warn(
+          "[MongoDB] Local DNS refused SRV lookup; retrying with fallback public DNS."
+        );
+        dns.setServers(["8.8.8.8", "1.1.1.1"]);
+        try {
+          await mongoose.connect(uri, { serverSelectionTimeoutMS: 10000 });
+        } catch (retryErr) {
+          throw new Error(classifyConnectionError(retryErr));
+        }
+      } else {
+        throw new Error(classifyConnectionError(err));
       }
-    } else {
-      throw new Error(classifyConnectionError(err));
     }
-  }
 
-  attachConnectionListeners();
+    attachConnectionListeners();
 
-  console.log(
-    `[MongoDB] Connected successfully to database: ${mongoose.connection.name}`
-  );
-  return mongoose.connection;
+    console.log(
+      `[MongoDB] Connected successfully to database: ${mongoose.connection.name}`
+    );
+    return mongoose.connection;
+  })().finally(() => {
+    connectionPromise = null;
+  });
+
+  return connectionPromise;
 }
 
 export async function disconnectDB() {
