@@ -1,25 +1,9 @@
 "use client";
 
 import React, { useEffect, useRef } from "react";
-import {
-  AppWindow,
-  Building2,
-  Code2,
-  PanelsTopLeft,
-  ShoppingBag,
-  Smartphone,
-} from "lucide-react";
 import { CornerMark } from "@/components/CornerMark";
+import { SERVICE_ICONS } from "@/components/ServiceIcons";
 import { SERVICES, SITE } from "@/data/qubix";
-
-const SERVICE_ICONS = {
-  "01": Code2,
-  "02": PanelsTopLeft,
-  "03": Building2,
-  "04": ShoppingBag,
-  "05": AppWindow,
-  "06": Smartphone,
-};
 
 const MOBILE_MEDIA_QUERY = "(max-width: 809.98px)";
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
@@ -255,7 +239,7 @@ export function ServicesSection() {
             <div ref={viewportRef} className="services-track-viewport">
               <div ref={trackRef} className="services-grid">
                 {SERVICES.map((service, idx) => {
-                  const Icon = SERVICE_ICONS[service.index] || Code2;
+                  const Icon = SERVICE_ICONS[service.index] || SERVICE_ICONS["01"];
                   return (
                     <article
                       key={service.index}
@@ -286,7 +270,7 @@ export function ServicesSection() {
                           }}
                           className="service-card-icon-wrap"
                         >
-                          <Icon className="service-card-icon" strokeWidth={1.1} />
+                          <Icon className="service-card-icon" />
                         </div>
                       </div>
 

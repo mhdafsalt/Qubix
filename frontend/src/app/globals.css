@@ -980,8 +980,8 @@ code {
 }
 
 .service-card-icon {
-  width: 28px;
-  height: 28px;
+  width: 44px;
+  height: 44px;
   display: block;
 }
 
@@ -1096,34 +1096,25 @@ code {
     padding: 20px 8px 28px;
     border: none;
     background-color: transparent;
-    justify-content: space-between;
-    gap: 16px;
+    justify-content: center;
+    gap: 32px;
   }
 
   .service-cell:hover {
     background-color: transparent;
   }
 
-  .service-card-top {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    padding-bottom: 14px;
-    border-bottom: 1px solid var(--border);
-    flex-shrink: 0;
-  }
-
+  .service-card-top,
   .service-card-total {
-    display: inline;
+    display: none;
   }
 
   .service-card-visual {
-    flex: 1;
-    min-height: 0;
+    flex: 0 1 auto;
     width: 100%;
     align-items: center;
     justify-content: center;
-    padding: 12px 0;
+    padding: 0;
   }
 
   .service-card-icon-wrap {
@@ -1131,8 +1122,8 @@ code {
   }
 
   .service-card-icon {
-    width: clamp(92px, 26vw, 136px);
-    height: clamp(92px, 26vw, 136px);
+    width: clamp(136px, 40vw, 188px);
+    height: clamp(136px, 40vw, 188px);
   }
 
   .service-card-body {
@@ -1177,8 +1168,8 @@ code {
   }
 
   .service-card-icon {
-    width: 80px;
-    height: 80px;
+    width: 112px;
+    height: 112px;
   }
 }
 
