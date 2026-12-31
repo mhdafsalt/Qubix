@@ -183,7 +183,11 @@ export async function adminUpdateProject(req, res, next) {
     await existing.save();
 
     if (removedImages.length > 0) {
-      await safelyDeleteUnreferencedUploads(removedImages, existing._id);
+      await safelyDeleteUnreferencedUploads(removedImages, existing._id).catch(
+        (cleanupErr) => {
+          console.warn("[Project Update] Image cleanup warning:", cleanupErr.message);
+        }
+      );
     }
 
     return res.json({ project: existing });
@@ -201,7 +205,11 @@ export async function adminDeleteProject(req, res, next) {
     }
 
     const imagesToCheck = [project.coverImage, ...(project.galleryImages || [])];
-    await safelyDeleteUnreferencedUploads(imagesToCheck, project._id);
+    await safelyDeleteUnreferencedUploads(imagesToCheck, project._id).catch(
+      (cleanupErr) => {
+        console.warn("[Project Delete] Image cleanup warning:", cleanupErr.message);
+      }
+    );
 
     return res.json({ message: "Project deleted successfully." });
   } catch (err) {

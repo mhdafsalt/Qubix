@@ -1,6 +1,11 @@
 import fs from "fs/promises";
 import path from "path";
 import { fileURLToPath } from "url";
+import {
+  deleteFromSupabase,
+  extractSupabaseStoragePath,
+  isSupabaseConfigured,
+} from "../config/supabase.js";
 import { Project } from "../models/Project.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -18,18 +23,39 @@ export function extractLocalUploadFilename(imageUrl) {
 }
 
 /**
- * Deletes local uploaded files only when no other Project document references them.
+ * Deletes uploaded images (Supabase Storage or local dev disk) only when no other
+ * Project document references them. Never throws so project mutations stay safe.
  */
 export async function safelyDeleteUnreferencedUploads(imageUrls, excludeProjectId = null) {
-  const uniqueFilenames = [
-    ...new Set(
-      (imageUrls || [])
-        .map(extractLocalUploadFilename)
-        .filter(Boolean)
-    ),
+  const uniqueUrls = [
+    ...new Set((imageUrls || []).filter((u) => typeof u === "string" && u.trim())),
   ];
 
-  for (const filename of uniqueFilenames) {
+  for (const imageUrl of uniqueUrls) {
+    const supabasePath = extractSupabaseStoragePath(imageUrl);
+    if (supabasePath) {
+      if (!isSupabaseConfigured()) continue;
+
+      const query = {
+        $or: [{ coverImage: imageUrl }, { galleryImages: imageUrl }],
+      };
+      if (excludeProjectId) {
+        query._id = { $ne: excludeProjectId };
+      }
+
+      const stillUsed = await Project.exists(query).catch(() => true);
+      if (stillUsed) continue;
+
+      await deleteFromSupabase(supabasePath);
+      continue;
+    }
+
+    // Local filesystem cleanup only applies outside Vercel serverless
+    if (process.env.VERCEL) continue;
+
+    const filename = extractLocalUploadFilename(imageUrl);
+    if (!filename) continue;
+
     const pattern = new RegExp(`/uploads/${filename.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`);
     const query = {
       $or: [{ coverImage: pattern }, { galleryImages: pattern }],
@@ -38,7 +64,7 @@ export async function safelyDeleteUnreferencedUploads(imageUrls, excludeProjectI
       query._id = { $ne: excludeProjectId };
     }
 
-    const stillUsed = await Project.exists(query);
+    const stillUsed = await Project.exists(query).catch(() => true);
     if (stillUsed) continue;
 
     const fullPath = path.join(UPLOADS_DIR, filename);

@@ -59,8 +59,12 @@ async function request(path, options = {}) {
   }
 
   if (!response.ok) {
+    const fallbackMessage =
+      response.status === 413
+        ? "Upload is too large for the server limit (max 4 MB per request)."
+        : `Request failed (${response.status}).`;
     throw new ApiError(
-      data?.message || `Request failed (${response.status}).`,
+      data?.message || fallbackMessage,
       response.status,
       data
     );

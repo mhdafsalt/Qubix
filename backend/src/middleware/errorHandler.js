@@ -18,10 +18,15 @@ export function errorHandler(err, _req, res, _next) {
   // Multer upload errors
   if (err instanceof multer.MulterError) {
     if (err.code === "LIMIT_FILE_SIZE") {
-      return res.status(400).json({ message: "Image exceeds maximum allowed size (5 MB)." });
+      return res.status(400).json({ message: "Image exceeds maximum allowed size (4 MB)." });
     }
     if (err.code === "LIMIT_FILE_COUNT") {
       return res.status(400).json({ message: "Too many files uploaded at once (max 10)." });
+    }
+    if (err.code === "LIMIT_UNEXPECTED_FILE") {
+      return res.status(400).json({
+        message: "Unexpected upload field. Use 'image' for cover and 'images' for gallery.",
+      });
     }
     return res.status(400).json({ message: err.message || "File upload failed." });
   }
@@ -54,7 +59,7 @@ export function errorHandler(err, _req, res, _next) {
 
   const status = err.statusCode || err.status || 500;
   const message =
-    status >= 500 && isProd
+    status >= 500 && isProd && !err.code
       ? "An unexpected server error occurred."
       : err.message || "Request failed.";
 

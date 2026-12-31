@@ -13,6 +13,55 @@ function slugify(value) {
     .replace(/^-+|-+$/g, "");
 }
 
+const MAX_IMAGE_SIZE_BYTES = 4 * 1024 * 1024; // 4 MB (Vercel serverless safe)
+const MAX_BATCH_UPLOAD_BYTES = 3.5 * 1024 * 1024; // Keep multi-file multipart bodies under 4.5 MB
+const MAX_GALLERY_BATCH_COUNT = 10;
+const ALLOWED_IMAGE_MIME = new Set([
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+]);
+
+function validateImageFile(file) {
+  const name = (file?.name || "").toLowerCase();
+  const hasValidExt = /\.(jpe?g|png|webp|gif)$/.test(name);
+  const hasValidMime = ALLOWED_IMAGE_MIME.has((file?.type || "").toLowerCase());
+  if (!hasValidExt || !hasValidMime) {
+    return `${file?.name || "File"}: only JPEG, PNG, WebP, and GIF images are allowed.`;
+  }
+  if (file.size > MAX_IMAGE_SIZE_BYTES) {
+    return `${file.name}: exceeds 4 MB limit.`;
+  }
+  return null;
+}
+
+function batchFilesForUpload(files) {
+  const batches = [];
+  let current = [];
+  let currentSize = 0;
+
+  for (const file of files) {
+    if (
+      current.length > 0 &&
+      (currentSize + file.size > MAX_BATCH_UPLOAD_BYTES ||
+        current.length >= MAX_GALLERY_BATCH_COUNT)
+    ) {
+      batches.push(current);
+      current = [];
+      currentSize = 0;
+    }
+    current.push(file);
+    currentSize += file.size;
+  }
+
+  if (current.length > 0) {
+    batches.push(current);
+  }
+  return batches;
+}
+
 export function ProjectForm({ initialData = null, mode = "create" }) {
   const router = useRouter();
   const isEdit = mode === "edit" && initialData?._id;
@@ -54,9 +103,12 @@ export function ProjectForm({ initialData = null, mode = "create" }) {
 
   const [uploadingCover, setUploadingCover] = useState(false);
   const [uploadingGallery, setUploadingGallery] = useState(false);
+  const [galleryProgress, setGalleryProgress] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+
+  const isBusy = saving || uploadingCover || uploadingGallery;
 
   function handleTitleChange(val) {
     setTitle(val);
@@ -67,34 +119,100 @@ export function ProjectForm({ initialData = null, mode = "create" }) {
 
   async function handleCoverUpload(e) {
     const file = e.target.files?.[0];
-    if (!file) return;
+    e.target.value = "";
+    if (!file || isBusy) return;
+
+    const validationError = validateImageFile(file);
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
+
     setUploadingCover(true);
     setError("");
+    setSuccess("");
     try {
       const data = await adminApi.uploadCover(file);
+      if (!data?.url) {
+        throw new Error("Server did not return an image URL.");
+      }
       setCoverImage(data.url);
     } catch (err) {
+      if (err.status === 401) {
+        router.replace("/admin/login");
+        return;
+      }
       setError(err.message || "Cover image upload failed.");
     } finally {
       setUploadingCover(false);
-      e.target.value = "";
     }
   }
 
   async function handleGalleryUpload(e) {
-    const files = Array.from(e.target.files || []);
-    if (!files.length) return;
+    const selectedFiles = Array.from(e.target.files || []);
+    e.target.value = "";
+    if (!selectedFiles.length || isBusy) return;
+
+    const errors = [];
+    const validFiles = [];
+    for (const file of selectedFiles.slice(0, MAX_GALLERY_BATCH_COUNT)) {
+      const validationError = validateImageFile(file);
+      if (validationError) {
+        errors.push(validationError);
+      } else {
+        validFiles.push(file);
+      }
+    }
+
+    if (selectedFiles.length > MAX_GALLERY_BATCH_COUNT) {
+      errors.push(`Only the first ${MAX_GALLERY_BATCH_COUNT} images were queued.`);
+    }
+
+    if (!validFiles.length) {
+      setError(errors.join(" "));
+      return;
+    }
+
     setUploadingGallery(true);
     setError("");
+    setSuccess("");
+
     try {
-      const data = await adminApi.uploadGallery(files);
-      const urls = (data.files || []).map((f) => f.url);
-      setGalleryImages((prev) => [...prev, ...urls]);
-    } catch (err) {
-      setError(err.message || "Gallery upload failed.");
+      const batches = batchFilesForUpload(validFiles);
+      const uploadedUrls = [];
+      let completedCount = 0;
+
+      for (const batch of batches) {
+        setGalleryProgress(
+          `UPLOADING (${completedCount + 1}/${validFiles.length})...`
+        );
+        try {
+          const data = await adminApi.uploadGallery(batch);
+          const urls = (data?.files || []).map((f) => f.url).filter(Boolean);
+          uploadedUrls.push(...urls);
+          if (Array.isArray(data?.warnings) && data.warnings.length > 0) {
+            errors.push(...data.warnings);
+          }
+        } catch (batchErr) {
+          if (batchErr.status === 401) {
+            router.replace("/admin/login");
+            return;
+          }
+          errors.push(batchErr.message || "One or more gallery images failed to upload.");
+        }
+        completedCount += batch.length;
+      }
+
+      if (uploadedUrls.length > 0) {
+        setGalleryImages((prev) => [...prev, ...uploadedUrls]);
+      }
+
+      if (errors.length > 0) {
+        setError(errors.join(" "));
+      }
     } finally {
+      setGalleryProgress("");
       setUploadingGallery(false);
-      e.target.value = "";
     }
   }
 
@@ -347,20 +465,23 @@ export function ProjectForm({ initialData = null, mode = "create" }) {
       <div className="admin-upload-block">
         <div className="admin-upload-header">
           <span className="type-mono-bold">[ COVER IMAGE ]</span>
-          <label className="form-secondary type-mono-bold admin-file-label">
+          <label
+            className="form-secondary type-mono-bold admin-file-label"
+            style={isBusy ? { opacity: 0.6, pointerEvents: "none" } : undefined}
+          >
             {uploadingCover ? "UPLOADING..." : coverImage ? "REPLACE IMAGE" : "UPLOAD IMAGE"}
             <input
               type="file"
-              accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+              accept=".jpg,.jpeg,.png,.webp,.gif,image/jpeg,image/png,image/webp,image/gif"
               onChange={handleCoverUpload}
-              disabled={uploadingCover}
+              disabled={isBusy}
               style={{ display: "none" }}
             />
           </label>
         </div>
 
         <p className="type-mono" style={{ color: "var(--muted)", fontSize: "10px" }}>
-          JPG, JPEG, PNG, or WebP · Max 5 MB
+          JPEG, PNG, WebP, or GIF · Max 4 MB
         </p>
 
         {coverImage && (
@@ -381,18 +502,25 @@ export function ProjectForm({ initialData = null, mode = "create" }) {
       <div className="admin-upload-block">
         <div className="admin-upload-header">
           <span className="type-mono-bold">[ GALLERY IMAGES ]</span>
-          <label className="form-secondary type-mono-bold admin-file-label">
-            {uploadingGallery ? "UPLOADING..." : "ADD IMAGES"}
+          <label
+            className="form-secondary type-mono-bold admin-file-label"
+            style={isBusy ? { opacity: 0.6, pointerEvents: "none" } : undefined}
+          >
+            {uploadingGallery ? galleryProgress || "UPLOADING..." : "ADD IMAGES"}
             <input
               type="file"
               multiple
-              accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+              accept=".jpg,.jpeg,.png,.webp,.gif,image/jpeg,image/png,image/webp,image/gif"
               onChange={handleGalleryUpload}
-              disabled={uploadingGallery}
+              disabled={isBusy}
               style={{ display: "none" }}
             />
           </label>
         </div>
+
+        <p className="type-mono" style={{ color: "var(--muted)", fontSize: "10px" }}>
+          JPEG, PNG, WebP, or GIF · Max 4 MB each · Up to 10 images
+        </p>
 
         {galleryImages.length > 0 && (
           <div className="admin-gallery-grid">

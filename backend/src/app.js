@@ -62,14 +62,16 @@ export function createApp() {
   app.use(express.urlencoded({ extended: true, limit: "2mb" }));
   app.use(cookieParser());
 
-  // Serve uploaded project images statically in development/persistent disk setups
-  app.use(
-    "/uploads",
-    express.static(UPLOADS_DIR, {
-      dotfiles: "ignore",
-      maxAge: "7d",
-    })
-  );
+  // Serve local uploaded images in development/non-Vercel persistent disk setups
+  if (!process.env.VERCEL) {
+    app.use(
+      "/uploads",
+      express.static(UPLOADS_DIR, {
+        dotfiles: "ignore",
+        maxAge: "7d",
+      })
+    );
+  }
 
   app.get("/", (_req, res) => {
     res.json({

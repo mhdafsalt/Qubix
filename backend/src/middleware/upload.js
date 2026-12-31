@@ -1,39 +1,31 @@
-import crypto from "crypto";
-import fs from "fs";
 import path from "path";
 import multer from "multer";
-import { UPLOADS_DIR } from "../utils/fileCleanup.js";
 
-const ALLOWED_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".webp"]);
+// 4 MB per file keeps multipart requests safely inside Vercel Serverless's 4.5 MB body limit.
+// (The Supabase `qubix-images` bucket itself allows up to 5 MB.)
+export const MAX_IMAGE_SIZE_BYTES = 4 * 1024 * 1024;
+export const MAX_GALLERY_FILES = 10;
+
+const ALLOWED_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".webp", ".gif"]);
 const ALLOWED_MIME_TYPES = new Set([
   "image/jpeg",
+  "image/jpg",
   "image/png",
   "image/webp",
+  "image/gif",
 ]);
 
-const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => {
-    try {
-      if (!fs.existsSync(UPLOADS_DIR)) {
-        fs.mkdirSync(UPLOADS_DIR, { recursive: true });
-      }
-      cb(null, UPLOADS_DIR);
-    } catch (err) {
-      cb(err);
-    }
-  },
-  filename: (_req, file, cb) => {
-    const ext = path.extname(file.originalname || "").toLowerCase();
-    const safeExt = ALLOWED_EXTENSIONS.has(ext) ? ext : ".bin";
-    const uniqueName = `${Date.now()}-${crypto.randomUUID()}${safeExt}`;
-    cb(null, uniqueName);
-  },
-});
+/**
+ * Use memoryStorage so uploads never depend on Vercel's ephemeral/read-only filesystem.
+ * Buffers are validated via magic bytes before uploading to Supabase Storage.
+ */
+const storage = multer.memoryStorage();
 
 function fileFilter(_req, file, cb) {
   const ext = path.extname(file.originalname || "").toLowerCase();
-  if (!ALLOWED_EXTENSIONS.has(ext) || !ALLOWED_MIME_TYPES.has(file.mimetype)) {
-    const error = new Error("Only JPG, JPEG, PNG, and WebP images are allowed.");
+  const mime = (file.mimetype || "").toLowerCase();
+  if (!ALLOWED_EXTENSIONS.has(ext) || !ALLOWED_MIME_TYPES.has(mime)) {
+    const error = new Error("Only JPEG, PNG, WebP, and GIF images are allowed.");
     error.statusCode = 400;
     return cb(error, false);
   }
@@ -44,7 +36,7 @@ export const imageUpload = multer({
   storage,
   fileFilter,
   limits: {
-    fileSize: 5 * 1024 * 1024, // 5 MB per image
-    files: 10,
+    fileSize: MAX_IMAGE_SIZE_BYTES,
+    files: MAX_GALLERY_FILES,
   },
 });
