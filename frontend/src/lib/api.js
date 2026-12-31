@@ -1,5 +1,5 @@
 const DEFAULT_DEV_API_URL = "http://localhost:5000/api";
-const DEFAULT_PROD_API_URL = "https://qubix-lake.vercel.app/api";
+const DEFAULT_PROD_API_URL = "https://qubix-nu.vercel.app/api";
 
 function normalizeApiBaseUrl(rawUrl) {
   const fallback =
