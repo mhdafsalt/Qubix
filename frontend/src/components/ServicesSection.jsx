@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef } from "react";
+import { BracketLink } from "@/components/BracketLink";
 import { CornerMark } from "@/components/CornerMark";
 import { SERVICE_ICONS } from "@/components/ServiceIcons";
 import { SERVICES, SITE } from "@/data/qubix";
@@ -284,6 +285,21 @@ export function ServicesSection() {
                   );
                 })}
               </div>
+            </div>
+
+            <div className="services-mobile-cta">
+              <div className="services-mobile-cta-copy">
+                <p className="type-mono-bold">{SITE.contactHeading}</p>
+                <p className="type-body type-body-muted services-mobile-cta-desc">
+                  {SITE.contactSupporting}
+                </p>
+              </div>
+              <BracketLink
+                href={SITE.heroSecondaryCta.href}
+                variant="underline"
+              >
+                {SITE.heroSecondaryCta.label}
+              </BracketLink>
             </div>
 
             <CornerMark
