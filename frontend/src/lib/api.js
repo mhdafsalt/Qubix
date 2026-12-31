@@ -25,7 +25,7 @@ function resolveApiBaseUrl(rawUrl) {
       window.location.hostname === "localhost" ||
       window.location.hostname === "127.0.0.1";
 
-    // On a deployed non-localhost origin (e.g. qubixin.vercel.app), never call localhost
+    // On a deployed non-localhost origin (e.g. qubix.afsalt.in, qubixin.vercel.app), never call localhost
     if (!isBrowserLocalhost) {
       if (!normalized || isLocalhostUrl(normalized)) {
         return DEFAULT_PROD_API_URL;

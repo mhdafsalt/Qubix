@@ -8,6 +8,9 @@ export const metadata = {
   title: `Projects — ${SITE.brand} | Software Development & UI/UX Design`,
   description:
     "Explore published website development, UI/UX design, e-commerce, landing page, and web application projects by QUBIX.",
+  alternates: {
+    canonical: "/projects",
+  },
 };
 
 export default function ProjectsPage() {

@@ -13,6 +13,7 @@ export const viewport = {
 };
 
 export const metadata = {
+  metadataBase: new URL(SITE.siteUrl),
   title: SITE.metaTitle,
   description: SITE.metaDescription,
   keywords: [...SITE.keywords],
@@ -30,6 +31,7 @@ export const metadata = {
   },
   openGraph: {
     type: "website",
+    url: SITE.siteUrl,
     title: SITE.metaTitle,
     description: SITE.metaDescription,
     siteName: SITE.brand,

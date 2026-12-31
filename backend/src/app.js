@@ -21,7 +21,10 @@ export function createApp() {
     })
   );
 
-  const DEFAULT_PROD_FRONTEND_ORIGIN = "https://qubixin.vercel.app";
+  const DEFAULT_PROD_FRONTEND_ORIGINS = [
+    "https://qubix.afsalt.in",
+    "https://qubixin.vercel.app",
+  ];
   const isProd = process.env.NODE_ENV === "production";
 
   const envOrigins = (process.env.FRONTEND_URL || "")
@@ -32,7 +35,7 @@ export function createApp() {
   const allowedOrigins = Array.from(
     new Set([
       ...envOrigins,
-      DEFAULT_PROD_FRONTEND_ORIGIN,
+      ...DEFAULT_PROD_FRONTEND_ORIGINS,
       ...(isProd ? [] : ["http://localhost:3000"]),
     ])
   );

@@ -1,4 +1,12 @@
+const DEFAULT_PRIMARY_SITE_URL = "https://qubix.afsalt.in";
+
 export const SITE = {
+  siteUrl: (
+    process.env.NEXT_PUBLIC_SITE_URL || DEFAULT_PRIMARY_SITE_URL
+  )
+    .trim()
+    .replace(/\/+$/, ""),
+  secondaryUrls: ["https://qubixin.vercel.app"],
   brand: "QUBIX",
   brandLabel: "[ QUBIX — DIGITAL STUDIO ]",
   category: "Software Development & Digital Design",

@@ -7,6 +7,9 @@ import { ABOUT, SITE } from "@/data/qubix";
 export const metadata = {
   title: `About — ${SITE.brand} | Software Development & UI/UX Design`,
   description: ABOUT.intro,
+  alternates: {
+    canonical: "/about",
+  },
   openGraph: {
     type: "website",
     title: `About — ${SITE.brand}`,
