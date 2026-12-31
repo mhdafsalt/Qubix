@@ -33,7 +33,6 @@ export function BracketLink({
           <span aria-hidden="true" className="bracket-link-right">
             ]
           </span>
-          <span aria-hidden="true" className="bracket-link-corner" />
         </>
       )}
       <span aria-hidden="true" className="bracket-link-underline" />

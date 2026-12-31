@@ -446,8 +446,9 @@ code {
 .bracket-link-left,
 .bracket-link-right {
   position: absolute;
-  top: 0;
+  top: 50%;
   opacity: 0;
+  line-height: 1;
   transition: opacity 0.22s var(--ease-editorial),
     transform 0.22s var(--ease-editorial);
   pointer-events: none;
@@ -455,12 +456,12 @@ code {
 
 .bracket-link-left {
   left: -10px;
-  transform: translateX(3px);
+  transform: translate(3px, -50%);
 }
 
 .bracket-link-right {
   right: -10px;
-  transform: translateX(-3px);
+  transform: translate(-3px, -50%);
 }
 
 .bracket-link-underline {
@@ -475,19 +476,6 @@ code {
   transition: transform 0.28s var(--ease-editorial);
 }
 
-.bracket-link-corner {
-  position: absolute;
-  top: -5px;
-  left: -7px;
-  width: 5px;
-  height: 5px;
-  border-top: 1px solid currentColor;
-  border-left: 1px solid currentColor;
-  opacity: 0;
-  transition: opacity 0.22s var(--ease-editorial);
-  pointer-events: none;
-}
-
 .bracket-link:hover .bracket-link-underline,
 .bracket-link:focus-visible .bracket-link-underline,
 .bracket-link--active .bracket-link-underline {
@@ -497,11 +485,9 @@ code {
 .bracket-link--brackets:hover .bracket-link-left,
 .bracket-link--brackets:focus-visible .bracket-link-left,
 .bracket-link--brackets:hover .bracket-link-right,
-.bracket-link--brackets:focus-visible .bracket-link-right,
-.bracket-link--brackets:hover .bracket-link-corner,
-.bracket-link--brackets:focus-visible .bracket-link-corner {
+.bracket-link--brackets:focus-visible .bracket-link-right {
   opacity: 1;
-  transform: translateX(0);
+  transform: translate(0, -50%);
 }
 
 /* ===========================

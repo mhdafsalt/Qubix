@@ -37,7 +37,7 @@ export function SiteHeader() {
         <div className="container-inner site-header-inner">
           <div className="nav-grid">
             <div className="nav-name">
-              <BracketLink href="/" variant="brackets">
+              <BracketLink href="/" variant="underline">
                 [ {SITE.brand} ]
               </BracketLink>
             </div>
