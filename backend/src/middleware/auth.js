@@ -26,9 +26,22 @@ export function signAuthToken(admin) {
   );
 }
 
+function extractToken(req) {
+  const cookieToken = req.cookies?.[AUTH_COOKIE_NAME];
+  if (cookieToken) return cookieToken;
+
+  const authHeader = req.headers?.authorization || "";
+  if (typeof authHeader === "string" && authHeader.startsWith("Bearer ")) {
+    const bearer = authHeader.slice(7).trim();
+    if (bearer) return bearer;
+  }
+
+  return null;
+}
+
 export async function requireAuth(req, res, next) {
   try {
-    const token = req.cookies?.[AUTH_COOKIE_NAME];
+    const token = extractToken(req);
     if (!token) {
       return res.status(401).json({ message: "Authentication required." });
     }

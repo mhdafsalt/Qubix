@@ -34,6 +34,7 @@ export async function login(req, res, next) {
     res.cookie(AUTH_COOKIE_NAME, token, getCookieOptions());
 
     return res.json({
+      token,
       admin: {
         id: admin._id,
         name: admin.name,

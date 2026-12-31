@@ -1,19 +1,79 @@
 const DEFAULT_DEV_API_URL = "http://localhost:5000/api";
 const DEFAULT_PROD_API_URL = "https://qubix-nu.vercel.app/api";
+const TOKEN_STORAGE_KEY = "qubix_admin_token";
 
-function normalizeApiBaseUrl(rawUrl) {
-  const fallback =
-    process.env.NODE_ENV === "production"
-      ? DEFAULT_PROD_API_URL
-      : DEFAULT_DEV_API_URL;
-  const trimmed = (rawUrl || "").trim().replace(/\/+$/, "");
-  const base = trimmed || fallback;
-  return base.endsWith("/api") ? base : `${base}/api`;
+let memoryToken = null;
+
+function isLocalhostUrl(url) {
+  return /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(url);
 }
 
-export const API_BASE_URL = normalizeApiBaseUrl(
-  process.env.NEXT_PUBLIC_API_URL
-);
+function normalizeUrlPath(rawUrl) {
+  const trimmed = (rawUrl || "").trim().replace(/\/+$/, "");
+  if (!trimmed) return "";
+  // Collapse any duplicate trailing /api segments and append /api once
+  const withoutApi = trimmed.replace(/(\/api)+$/i, "");
+  return `${withoutApi}/api`;
+}
+
+function resolveApiBaseUrl(rawUrl) {
+  const normalized = normalizeUrlPath(rawUrl);
+  const isProdEnv = process.env.NODE_ENV === "production";
+
+  if (typeof window !== "undefined") {
+    const isBrowserLocalhost =
+      window.location.hostname === "localhost" ||
+      window.location.hostname === "127.0.0.1";
+
+    // On a deployed non-localhost origin (e.g. qubixin.vercel.app), never call localhost
+    if (!isBrowserLocalhost) {
+      if (!normalized || isLocalhostUrl(normalized)) {
+        return DEFAULT_PROD_API_URL;
+      }
+      return normalized;
+    }
+
+    return normalized || DEFAULT_DEV_API_URL;
+  }
+
+  // Server / build time
+  if (isProdEnv) {
+    if (!normalized || isLocalhostUrl(normalized)) {
+      return DEFAULT_PROD_API_URL;
+    }
+    return normalized;
+  }
+
+  return normalized || DEFAULT_DEV_API_URL;
+}
+
+export const API_BASE_URL = resolveApiBaseUrl(process.env.NEXT_PUBLIC_API_URL);
+
+function getStoredToken() {
+  if (memoryToken) return memoryToken;
+  if (typeof window === "undefined") return null;
+  try {
+    const token = window.sessionStorage.getItem(TOKEN_STORAGE_KEY);
+    if (token) memoryToken = token;
+    return token;
+  } catch {
+    return null;
+  }
+}
+
+function setStoredToken(token) {
+  memoryToken = token || null;
+  if (typeof window === "undefined") return;
+  try {
+    if (token) {
+      window.sessionStorage.setItem(TOKEN_STORAGE_KEY, token);
+    } else {
+      window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage errors (private browsing / restricted storage)
+  }
+}
 
 export class ApiError extends Error {
   constructor(message, status, data = null) {
@@ -27,14 +87,22 @@ export class ApiError extends Error {
 async function request(path, options = {}) {
   const { method = "GET", body, isFormData = false, auth = false } = options;
 
+  const baseUrl = resolveApiBaseUrl(process.env.NEXT_PUBLIC_API_URL);
   const headers = {};
   if (!isFormData && body !== undefined) {
     headers["Content-Type"] = "application/json";
   }
 
+  if (auth) {
+    const token = getStoredToken();
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+  }
+
   let response;
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
+    response = await fetch(`${baseUrl}${path}`, {
       method,
       headers,
       body: isFormData
@@ -59,6 +127,9 @@ async function request(path, options = {}) {
   }
 
   if (!response.ok) {
+    if (auth && response.status === 401) {
+      setStoredToken(null);
+    }
     const fallbackMessage =
       response.status === 413
         ? "Upload is too large for the server limit (max 4 MB per request)."
@@ -89,15 +160,26 @@ export const publicApi = {
     request("/contact", { method: "POST", body: payload }),
 };
 
-// Auth APIs (HTTP-only cookie session)
+// Auth APIs (HTTP-only cookie + Bearer token fallback for cross-origin browsers)
 export const authApi = {
-  login: (email, password) =>
-    request("/auth/login", {
+  login: async (email, password) => {
+    const data = await request("/auth/login", {
       method: "POST",
       body: { email, password },
       auth: true,
-    }),
-  logout: () => request("/auth/logout", { method: "POST", auth: true }),
+    });
+    if (data?.token) {
+      setStoredToken(data.token);
+    }
+    return data;
+  },
+  logout: async () => {
+    try {
+      return await request("/auth/logout", { method: "POST", auth: true });
+    } finally {
+      setStoredToken(null);
+    }
+  },
   me: () => request("/auth/me", { auth: true }),
 };
 
