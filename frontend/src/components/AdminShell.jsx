@@ -12,6 +12,7 @@ const ADMIN_NAV = [
   { label: "INQUIRIES", href: "/admin/inquiries" },
 ];
 
+
 export function AdminShell({ title, subtitle, children, actions }) {
   const router = useRouter();
   const pathname = usePathname();
